@@ -18,6 +18,7 @@ if ((Test-Path -LiteralPath $path) -and $link.TargetPath -ne $exe) {
     throw "An unrelated shortcut with the same name already exists. The existing shortcut was not changed."
 }
 $link.TargetPath = $exe
+$link.IconLocation = $exe + ",0"
 $link.WorkingDirectory = $destination
 $link.Description = "Camera Organizer"
 $link.Save()

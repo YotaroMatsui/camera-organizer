@@ -56,12 +56,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if gh release view v0.1.0 >/dev/null 2>&1; then
-            echo 'Release v0.1.0 already exists; keeping its assets immutable.'
+          if gh release view v0.2.0 >/dev/null 2>&1; then
+            echo 'Release v0.2.0 already exists; keeping its assets immutable.'
             exit 0
           fi
           cd dist
           sha256sum CameraOrganizer-Setup-*.exe > SHA256SUMS.txt
-          gh release create v0.1.0 CameraOrganizer-Setup-*.exe SHA256SUMS.txt \
-            --target "$GITHUB_SHA" --title 'Camera Organizer 0.1.0' --prerelease \
-            --notes 'Initial Windows 11 release (unsigned). Automated tests passed on Windows x64. ARM64 build produced; native ARM64 and real-photo testing are pending. Back up your photos and use preview before moving.'
+          gh release create v0.2.0 CameraOrganizer-Setup-*.exe SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title 'Camera Organizer 0.2.0' --prerelease \
+            --notes 'Adds USB photo/video differential import for iPhone and Android, SQLite history, HEIC/DNG date parsing and an application icon. Automated tests passed on Windows x64. USB devices and native ARM64 remain untested; keep original files on the phone and test with a small collection first. Unsigned installer.'

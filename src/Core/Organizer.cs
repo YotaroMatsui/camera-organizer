@@ -36,7 +36,7 @@ public static class Organizer
         return root;
     }
 
-    private static void CheckDirectoryChain(string path)
+    internal static void CheckDirectoryChain(string path)
     {
         for (DirectoryInfo? dir = new(path); dir != null; dir = dir.Parent)
         {
@@ -135,7 +135,7 @@ public static class Organizer
                         summary.Reparse++; Write(log, "skip-link", source); continue;
                     }
                     long length = stream.Length;
-                    DateTime? date = ExifDate.Read(stream);
+                    DateTime? date = ExifDate.ReadForFile(stream, source);
                     info.Refresh();
                     if (stream.Length != length || info.Length != length ||
                         now() - info.LastWriteTimeUtc < age || now() - info.CreationTimeUtc < age)
@@ -192,7 +192,7 @@ public static class Organizer
         return summary;
     }
 
-    private static void CheckTarget(string root, string year, string month)
+    internal static void CheckTarget(string root, string year, string month)
     {
         CheckDirectoryChain(root);
         foreach (string dir in new[] { year, month })

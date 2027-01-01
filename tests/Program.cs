@@ -143,5 +143,51 @@ if (!OperatingSystem.IsWindows())
         Require(Run(root).Errors == 1 && File.Exists(photo) && Directory.GetFiles(other).Length == 0);
     }));
 }
+Test("USB import: duplicate, history, deleted local recovery and strict compare", () => WithRoot(root => {
+    string db = Path.Combine(root,"history.sqlite");
+    byte[] content = Jpeg("2025:03:15 12:34:56");
+    byte[] changed = Jpeg("2025:03:16 12:34:56");
+    int downloads = 0;
+    var clock = new DateTime(2025,3,15);
+    RemotePhoto Photo(string name,string id,byte[] bytes) => new(name,name,id,bytes.Length,clock,s=>{downloads++;s.Write(bytes);});
+    var first = UsbImporter.Run(root,db,"fake-device",[Photo("phone.jpg","id-1",content)],new StringWriter());
+    string saved = Path.Combine(root,"2025年","03月","phone.jpg");
+    Require(first.Imported == 1 && downloads == 1 && File.ReadAllBytes(saved).SequenceEqual(content));
+    var second = UsbImporter.Run(root,db,"fake-device",[Photo("phone.jpg","id-1",content)],new StringWriter());
+    Require(second.FastSkipped == 1 && downloads == 1);
+    var doubleFile = UsbImporter.Run(root,db,"another-device",[Photo("other.jpg","id-2",content)],new StringWriter());
+    Require(doubleFile.Duplicate == 1 && downloads == 2);
+    // Renaming an already imported file does not prevent fast skipping.
+    string renamed = Path.Combine(root,"2025年","03月","renamed.jpg");
+    File.Move(saved,renamed);
+    Require(UsbImporter.Run(root,db,"fake-device",[Photo("phone.jpg","id-1",content)],new StringWriter()).FastSkipped == 1);
+    File.Delete(renamed); // test fixture only
+    Require(UsbImporter.Run(root,db,"fake-device",[Photo("phone.jpg","id-1",content)],new StringWriter()).Imported == 1);
+    Require(UsbImporter.Run(root,db,"fake-device",[Photo("phone.jpg","id-1",changed)],new StringWriter(),verifyAll:true).Imported == 1);
+    Require(File.ReadAllBytes(saved).SequenceEqual(content));
+    Require(File.ReadAllBytes(Path.Combine(root,"2025年","03月","phone_1.jpg")).SequenceEqual(changed));
+}));
+Test("USB import: interrupted transfer is never published", () => WithRoot(root => {
+    var broken = new RemotePhoto("bad.jpg","bad.jpg","bad",100,DateTime.Now,s=>s.Write(new byte[20]));
+    var r = UsbImporter.Run(root,Path.Combine(root,"history.sqlite"),"fake",[broken],new StringWriter());
+    Require(r.Errors == 1 && r.Imported == 0 && !Directory.GetFiles(root,"*.jpg",SearchOption.AllDirectories).Any());
+    Require(!Directory.GetFiles(root,"*.camera-part",SearchOption.AllDirectories).Any());
+}));
+Test("USB import: cancellation removes partial file", () => WithRoot(root => {
+    using var cts = new CancellationTokenSource();
+    var item = new RemotePhoto("cancel.jpg","cancel.jpg","cancel",100,DateTime.Now,s=>{s.Write(new byte[10]);cts.Cancel();});
+    var r = UsbImporter.Run(root,Path.Combine(root,"history.sqlite"),"fake",[item],new StringWriter(),cancellation:cts.Token);
+    Require(r.Cancelled && r.Imported == 0 && !Directory.GetFiles(root,"*.camera-part",SearchOption.AllDirectories).Any());
+}));
+Test("USB import: HEIC with unknown date and video are preserved", () => WithRoot(root => {
+    var a = new byte[]{1,2,3,4,5,6,7,8};
+    var video = new byte[]{9,8,7,6,5,4,3,2};
+    var r = UsbImporter.Run(root,Path.Combine(root,"history.sqlite"),"fake",[
+        new RemotePhoto("unknown.heic","unknown.heic",null,a.Length,null,s=>s.Write(a)),
+        new RemotePhoto("video.mov","video.mov",null,video.Length,null,s=>s.Write(video))],new StringWriter());
+    Require(r.Imported == 2 && r.UnknownDate == 2);
+    Require(File.ReadAllBytes(Path.Combine(root,"撮影日時不明","unknown.heic")).SequenceEqual(a));
+    Require(File.ReadAllBytes(Path.Combine(root,"撮影日時不明","video.mov")).SequenceEqual(video));
+}));
 Console.WriteLine($"Passed: {passed}, failed: {failed}");
 return failed == 0 ? 0 : 1;

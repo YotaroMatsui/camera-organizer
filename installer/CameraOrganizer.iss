@@ -1,7 +1,7 @@
 ﻿#ifndef Runtime
   #define Runtime "win-x64"
 #endif
-#define AppVersion "0.1.0"
+#define AppVersion "0.2.0"
 
 [Setup]
 AppId={{D6E6B64D-BC9F-4D09-A6DF-9FED606156E7}
@@ -16,6 +16,7 @@ OutputBaseFilename=CameraOrganizer-Setup-{#Runtime}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\src\Windows\app.ico
 UninstallDisplayIcon={app}\CameraOrganizer.exe
 #if Runtime == "win-arm64"
 ArchitecturesAllowed=arm64
@@ -30,6 +31,8 @@ Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
 
 [Files]
 Source: "..\publish\{#Runtime}\CameraOrganizer.exe"; DestDir: "{app}"; Flags: ignoreversion
+
+Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{userdesktop}\写真を整理する"; Filename: "{app}\CameraOrganizer.exe"; WorkingDir: "{app}"

@@ -8,7 +8,28 @@ namespace CameraOrganizer.Core;
 public static class ExifDate
 {
     public static bool Supported(string path) =>
-        Path.GetExtension(path).ToLowerInvariant() is ".jpg" or ".jpeg" or ".tif" or ".tiff" or ".png";
+        Path.GetExtension(path).ToLowerInvariant() is ".jpg" or ".jpeg" or ".tif" or ".tiff" or ".png" or ".heic" or ".heif" or ".dng";
+
+    public static DateTime? ReadForFile(Stream s, string path)
+    {
+        var extension = Path.GetExtension(path).ToLowerInvariant();
+        if (extension is not (".heic" or ".heif" or ".dng")) return Read(s);
+        try
+        {
+            s.Position = 0;
+            var directories = MetadataExtractor.ImageMetadataReader.ReadMetadata(s);
+            foreach (var directory in directories.OfType<MetadataExtractor.Formats.Exif.ExifSubIfdDirectory>())
+            {
+                var value = directory.GetString(MetadataExtractor.Formats.Exif.ExifDirectoryBase.TagDateTimeOriginal);
+                if (DateTime.TryParseExact(value, "yyyy:MM:dd HH:mm:ss",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+                    return parsed;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or MetadataExtractor.ImageProcessingException
+            or ArgumentException or OverflowException or MetadataExtractor.MetadataException) { }
+        return null;
+    }
 
     public static DateTime? Read(Stream s)
     {
