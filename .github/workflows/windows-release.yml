@@ -1,0 +1,67 @@
+name: Windows build and installer
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [win-x64, win-arm64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build and test
+        shell: pwsh
+        run: ./build.ps1 -Runtime ${{ matrix.runtime }}
+      - name: Build Japanese installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          }
+          & $iscc '/DRuntime=${{ matrix.runtime }}' installer/CameraOrganizer.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.runtime }}
+          path: dist/CameraOrganizer-Setup-${{ matrix.runtime }}.exe
+          if-no-files-found: error
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          merge-multiple: true
+          path: dist
+      - name: Publish initial prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v0.1.0 >/dev/null 2>&1; then
+            echo 'Release v0.1.0 already exists; keeping its assets immutable.'
+            exit 0
+          fi
+          cd dist
+          sha256sum CameraOrganizer-Setup-*.exe > SHA256SUMS.txt
+          gh release create v0.1.0 CameraOrganizer-Setup-*.exe SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title 'Camera Organizer 0.1.0' --prerelease \
+            --notes 'Initial Windows 11 release (unsigned). Automated tests passed on Windows x64. ARM64 build produced; native ARM64 and real-photo testing are pending. Back up your photos and use preview before moving.'
