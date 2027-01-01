@@ -21,6 +21,7 @@ public sealed class ImportSummary
 }
 public static class UsbImporter
 {
+    static UsbImporter() => SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_winsqlite3());
     public static bool Supported(string name) => ExifDate.Supported(name) ||
         Path.GetExtension(name).ToLowerInvariant() is ".mov" or ".mp4" or ".m4v" or ".3gp"
             or ".gif" or ".webp" or ".bmp" or ".avif" or ".cr2" or ".cr3" or ".nef" or ".arw" or ".raf";
@@ -133,7 +134,7 @@ public static class UsbImporter
         var result = new ImportSummary();
         Log(log, "import-start", root);
         var index = new LocalIndex(root, log);
-        using var db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = historyPath }.ToString());
+        using var db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = historyPath, Pooling = false }.ToString());
         db.Open();
         using (var cmd = db.CreateCommand())
         {

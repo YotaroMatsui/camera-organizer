@@ -19,7 +19,7 @@ Camera フォルダー内の写真を、Exif の撮影日時 `DateTimeOriginal` 
 
 初回は既存写真と比較するため時間がかかる場合があります。iCloud/Googleフォトにのみ存在する写真はUSBでは取得できません。iPhoneの機種・USB転送ドライバーによって取得できる項目は異なります。Androidの端末全体を選ぶと、アプリ生成の画像も対象になります。カメラ写真だけなら DCIM を選んでください。
 
-ローカル履歴は `%LOCALAPPDATA%\CameraOrganizer\imports.sqlite` に保存します。スマホ側に書き込みや削除は行いません。実際のUSB端末への接続はリリース前の自動テストでは模擬しているため、初回は少数の写真で確認してください。
+Windows標準のSQLite（winsqlite3.dll）を利用します。ローカル履歴は `%LOCALAPPDATA%\CameraOrganizer\imports.sqlite` に保存します。スマホ側に書き込みや削除は行いません。実際のUSB端末への接続はリリース前の自動テストでは模擬しているため、初回は少数の写真で確認してください。
 
 ## 1. ビルドと導入
 
